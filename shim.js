@@ -168,7 +168,7 @@
   /* ---------- powiadomienia (Web Push) ---------- */
   const u8 = s => { const p = '='.repeat((4 - s.length % 4) % 4); const b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...b].map(c => c.charCodeAt(0))); };
   window.pushSubscribe = async () => {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return { ok: false, msg: 'Ten telefon/przeglądarka nie obsługuje powiadomień. Użyj Chrome na Androidzie.' };
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return { ok: false, msg: (/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'Na iPhonie powiadomienia działają tylko w aplikacji otwartej z ikony na ekranie początkowym (iOS 16.4+). Zainstaluj ją: tibiazord5.github.io/dm-rachunki/instaluj.html' : 'Ten telefon/przeglądarka nie obsługuje powiadomień. Użyj Chrome na Androidzie.') };
     const perm = await Notification.requestPermission(); if (perm !== 'granted') return { ok: false, msg: 'Nie zezwolono na powiadomienia. Włącz je w ustawieniach Chrome dla tej strony.' };
     const reg = await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(VAPID) });

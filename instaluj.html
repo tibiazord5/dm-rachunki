@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#FA5A08">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DM Rachunki">
+<title>Zainstaluj DM Rachunki</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"Open Sans",system-ui,-apple-system,sans-serif;background:#fff;color:#0B0704;line-height:1.45}
+main{max-width:460px;margin:0 auto;padding:28px 20px 40px}
+.logo{display:block;width:210px;max-width:70%;margin:0 auto 18px}
+h1{font-size:26px;margin:0 0 6px;text-align:center}.sub{text-align:center;color:#555;margin:0 0 22px}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:17px;font-size:18px;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
+.pri{background:#FA5A08;color:#fff}.sec{background:#f2f2f2;color:#0B0704;margin-top:12px}
+ol{padding:0;margin:0;list-style:none;counter-reset:s}
+li{counter-increment:s;position:relative;padding:14px 14px 14px 58px;border:1px solid #eee;border-radius:14px;margin-bottom:10px;font-size:17px}
+li::before{content:counter(s);position:absolute;left:14px;top:12px;width:32px;height:32px;border-radius:50%;background:#FA5A08;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
+.ico{display:inline-block;border:1px solid #ccc;border-radius:6px;padding:0 6px;font-weight:700}
+.note{background:#fff4ec;border-radius:14px;padding:14px;font-size:15px;margin-top:16px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<img class="logo" src="logo.png" alt="DM Construction">
+<h1>Aplikacja DM Rachunki</h1>
+<p class="sub" id="sub">Koszty i wpłaty z budów – głosem, na telefonie.</p>
+
+<section id="done" hidden>
+  <p class="sub">Aplikacja jest już zainstalowana. Otwórz ją z ikony <b>DM Rachunki</b> na ekranie telefonu.</p>
+</section>
+
+<section id="android" hidden>
+  <button class="btn pri" id="installBtn" hidden>Zainstaluj aplikację</button>
+  <ol id="androidSteps">
+    <li>Kliknij <span class="ico">⋮</span> (trzy kropki w prawym górnym rogu Chrome).</li>
+    <li>Wybierz <b>„Dodaj do ekranu głównego”</b> albo <b>„Zainstaluj aplikację”</b>.</li>
+    <li>Potwierdź <b>„Zainstaluj”</b>. Na ekranie pojawi się ikona <b>DM Rachunki</b>.</li>
+  </ol>
+</section>
+
+<section id="ios" hidden>
+  <ol>
+    <li id="iosShare">Kliknij przycisk <b>Udostępnij</b> <span class="ico">⬆︎</span> – w Safari na dole ekranu.</li>
+    <li>Przewiń w dół i wybierz <b>„Do ekranu początkowego”</b> (po angielsku <b>„Add to Home Screen”</b>).</li>
+    <li>Kliknij <b>„Dodaj”</b> w prawym górnym rogu. Na ekranie pojawi się ikona <b>DM Rachunki</b>.</li>
+    <li><b>Otwieraj aplikację tylko z tej ikony</b> – wtedy działają powiadomienia i logowanie zostaje zapamiętane.</li>
+  </ol>
+  <div class="note">Potrzebny iPhone z iOS 16.4 lub nowszym (Ustawienia → Ogólne → Uaktualnienia). Po pierwszym otwarciu z ikony kliknij dzwonek → „Zapisz ustawienie” → „Pozwól”, żeby dostawać powiadomienia.</div>
+</section>
+
+<section id="desktop" hidden>
+  <p class="sub">Otwórz ten link na telefonie – tam pokażę, co kliknąć.</p>
+</section>
+
+<a class="btn sec" href="./">Otwórz aplikację bez instalowania</a>
+</main>
+<script>
+const ua = navigator.userAgent;
+const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const android = /Android/i.test(ua);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const show = id => document.getElementById(id).hidden = false;
+if (standalone) { location.replace('./'); }
+else if (ios) {
+  show('ios');
+  if (/CriOS/.test(ua)) document.getElementById('iosShare').innerHTML = 'Kliknij przycisk <b>Udostępnij</b> <span class="ico">⬆︎</span> – w Chrome jest w pasku adresu u góry (albo w menu <span class="ico">•••</span> na dole).';
+  else if (/FxiOS|EdgiOS/.test(ua)) document.getElementById('iosShare').innerHTML = 'Najprościej otwórz ten link w <b>Safari</b>, potem kliknij <b>Udostępnij</b> <span class="ico">⬆︎</span> na dole ekranu.';
+}
+else if (android) show('android');
+else show('desktop');
+
+let deferred = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; document.getElementById('installBtn').hidden = false; document.getElementById('androidSteps').hidden = true; });
+document.getElementById('installBtn').onclick = async () => { if (!deferred) return; deferred.prompt(); const r = await deferred.userChoice; deferred = null; if (r.outcome === 'accepted') { document.getElementById('android').hidden = true; show('done'); } };
+addEventListener('appinstalled', () => { document.getElementById('android').hidden = true; show('done'); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
