@@ -115,13 +115,22 @@
     async delete(id) { await sb.storage.from('receipts').remove([id]); }
   };
 
+  /* ---------- wywołanie funkcji na serwerze (czyste nagłówki ASCII) ---------- */
+  async function fn(name, body) {
+    let { data: { session } } = await sb.auth.getSession();
+    if (!session) throw { code: 'not_granted', message: 'Zaloguj się ponownie.' };
+    if (session.expires_at && session.expires_at * 1000 < Date.now() + 60000) { const r = await sb.auth.refreshSession(); session = r.data.session || session; }
+    const res = await fetch(SB_URL + '/functions/v1/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + String(session.access_token).replace(/[^\x20-\x7e]/g, ''), 'apikey': SB_KEY }, body: JSON.stringify(body || {}) });
+    let j = null; try { j = await res.json(); } catch (e) {}
+    if (!res.ok) throw { code: j?.error || ('http_' + res.status), message: j?.message || ('Błąd serwera ' + res.status) };
+    return j;
+  }
   /* ---------- AI ---------- */
   const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
   async function callAI(messages, opts) {
     const images = []; for (const b of (opts.images || [])) images.push({ media_type: b.type || 'image/jpeg', data: await b64(b) });
-    const { data, error } = await sb.functions.invoke('ai', { body: { messages, images, tier: opts.modelTier } });
-    if (error) { let m = null; try { m = await error.context.json(); } catch (e) {} throw { code: m?.error || 'failed', message: m?.message || error.message }; }
-    return String(data?.text || '');
+    const r = await fn('ai', { messages, images, tier: opts.modelTier || 'default' });
+    return String(r?.text || '');
   }
   const sample = async (input, opts = {}) => { const messages = typeof input === 'string' ? [{ role: 'user', content: input }] : input;
     if (opts.onText) opts.onText({ text: '', delta: '' }); const text = await callAI(messages, opts); if (opts.onText) opts.onText({ text, delta: text }); return { text, truncated: false }; };
@@ -169,7 +178,7 @@
     await db.collection('members').doc(user.id).set({ ...cur, pushSubs: subs.slice(-4) });
     return { ok: true };
   };
-  window.pushTest = async () => { const { data, error } = await sb.functions.invoke('remind', { body: {} }); if (error) return 'Nie udało się wysłać testu.'; return data?.sent ? 'Wysłano próbne powiadomienie.' : (data?.note || 'Brak zapisanego telefonu – najpierw zapisz ustawienie przypomnienia.'); };
+  window.pushTest = async () => { try { const data = await fn('remind', {}); return data?.sent ? 'Wysłano próbne powiadomienie.' : (data?.note || 'Brak zapisanego telefonu – najpierw zapisz ustawienie przypomnienia.'); } catch (e) { return 'Nie udało się wysłać testu: ' + (e.message || e.code); } };
   window.signOut = async () => { await sb.auth.signOut(); location.reload(); };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
