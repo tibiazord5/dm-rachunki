@@ -169,7 +169,8 @@
   const u8 = s => { const p = '='.repeat((4 - s.length % 4) % 4); const b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...b].map(c => c.charCodeAt(0))); };
   window.pushSubscribe = async () => {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) return { ok: false, msg: (/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'Na iPhonie powiadomienia działają tylko w aplikacji otwartej z ikony na ekranie początkowym (iOS 16.4+). Zainstaluj ją: tibiazord5.github.io/dm-rachunki/instaluj.html' : 'Ten telefon/przeglądarka nie obsługuje powiadomień. Użyj Chrome na Androidzie.') };
-    const perm = await Notification.requestPermission(); if (perm !== 'granted') return { ok: false, msg: 'Nie zezwolono na powiadomienia. Włącz je w ustawieniach Chrome dla tej strony.' };
+    const perm = window.__permAsk ? await window.__permAsk : (Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission); window.__permAsk = null;
+    if (perm !== 'granted') return { ok: false, msg: /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'iPhone nie pozwolił na powiadomienia. Wejdź w Ustawienia iPhone’a → Powiadomienia → DM Rachunki → włącz „Zezwalaj na powiadomienia”, potem tu jeszcze raz kliknij Zapisz.' : 'Nie zezwolono na powiadomienia. Włącz je w ustawieniach telefonu: Aplikacje → DM Rachunki → Powiadomienia.' };
     const reg = await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(VAPID) });
     const sj = sub.toJSON(); const c = col('members'); let cur = c.docs.get(user.id);
