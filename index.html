@@ -869,7 +869,7 @@ async function chatSend(text){
   if(msgs[0].role!=='user')msgs.shift();
   try{const r=await sample(msgs,{modelTier:'default',cache:false,onText:({text})=>chatRender(text)});
     const ans=String(r.text||'').trim()||'Nie mam odpowiedzi.';chatMsgs.push({role:'assistant',content:ans});chatRender();
-    saveChat(chatPid);clearTimeout(sumT);const sp=chatPid;sumT=setTimeout(()=>summarize(sp),25000);
+    saveChat(chatPid);clearTimeout(sumT);const sp=chatPid;sumT=setTimeout(()=>summarize(sp),/zanot|zapisz|zapisa|zapami|notatk/i.test(text)?500:25000);
     if($('#chatVoice').checked&&tts)tts.speak(ans.replace(/[*#_`>]/g,'').slice(0,1990),{language:'pl'}).catch(()=>{});
   }catch(e){chatMsgs.pop();chatRender();const x=document.createElement('p');x.className='err';x.textContent=e?.code==='rate_limited'?'Za dużo pytań naraz – spróbuj za chwilę.':'Nie udało się: '+(e?.message||e?.code||'błąd');$('#chatLog').append(x)}
   finally{chatBusy=false}
