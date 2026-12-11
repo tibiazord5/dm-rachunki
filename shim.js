@@ -120,7 +120,8 @@
     let { data: { session } } = await sb.auth.getSession();
     if (!session) throw { code: 'not_granted', message: 'Zaloguj się ponownie.' };
     if (session.expires_at && session.expires_at * 1000 < Date.now() + 60000) { const r = await sb.auth.refreshSession(); session = r.data.session || session; }
-    const res = await fetch(SB_URL + '/functions/v1/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + String(session.access_token).replace(/[^\x20-\x7e]/g, ''), 'apikey': SB_KEY }, body: JSON.stringify(body || {}) });
+    const doFetch = () => fetch(SB_URL + '/functions/v1/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + String(session.access_token).replace(/[^\x20-\x7e]/g, ''), 'apikey': SB_KEY }, body: JSON.stringify(body || {}) });
+    let res; try { res = await doFetch(); } catch (e1) { await new Promise(z => setTimeout(z, 1200)); try { res = await doFetch(); } catch (e2) { throw { code: 'network', message: 'Brak połączenia z serwerem – sprawdź internet i spróbuj jeszcze raz.' }; } }
     let j = null; try { j = await res.json(); } catch (e) {}
     if (!res.ok) throw { code: j?.error || ('http_' + res.status), message: j?.message || ('Błąd serwera ' + res.status) };
     return j;
@@ -167,7 +168,8 @@
 
   /* ---------- powiadomienia (Web Push) ---------- */
   const u8 = s => { const p = '='.repeat((4 - s.length % 4) % 4); const b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...b].map(c => c.charCodeAt(0))); };
-  window.pushSubscribe = async () => {
+  window.pushSubscribe = async () => { try { return await pushSubscribeInner(); } catch (e) { return { ok: false, msg: 'Nie udało się włączyć powiadomień: ' + (e?.message || e) }; } };
+  const pushSubscribeInner = async () => {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) return { ok: false, msg: (/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'Na iPhonie powiadomienia działają tylko w aplikacji otwartej z ikony na ekranie początkowym (iOS 16.4+). Zainstaluj ją: tibiazord5.github.io/dm-rachunki/instaluj.html' : 'Ten telefon/przeglądarka nie obsługuje powiadomień. Użyj Chrome na Androidzie.') };
     const perm = window.__permAsk ? await window.__permAsk : (Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission); window.__permAsk = null;
     if (perm !== 'granted') return { ok: false, msg: /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'iPhone nie pozwolił na powiadomienia. Wejdź w Ustawienia iPhone’a → Powiadomienia → DM Rachunki → włącz „Zezwalaj na powiadomienia”, potem tu jeszcze raz kliknij Zapisz.' : 'Nie zezwolono na powiadomienia. Włącz je w ustawieniach telefonu: Aplikacje → DM Rachunki → Powiadomienia.' };
