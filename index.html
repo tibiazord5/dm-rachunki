@@ -71,7 +71,7 @@ h2.small{font-size:22px;margin-bottom:12px}
 .reply{margin:16px 0 0;background:#fff4ec;border-left:4px solid var(--hv);border-radius:10px;padding:12px 16px;max-width:520px;width:100%;text-align:left;font-size:17px}
 .tape{height:10px;background:var(--hv);border-radius:0 0 50% 50%/0 0 100% 100%}
 </style>
-<header class="top"><div class="brand"><img class="logo" src="logo.png" alt="DM Construction Builders Ltd"></div><div class="topr"><div class="topb"><button class="bell" data-act="remOpen" aria-label="Przypomnienie"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span id="bellTxt">Przypomnienie</span></button><button id="meBtn" class="mebtn" data-act="whoEdit" hidden></button></div><span id="sync" class="sync">Łączenie…</span></div></header>
+<header class="top"><div class="brand"><img class="logo" src="logo.png" alt="DM Construction Builders Ltd"></div><div class="topr"><div class="topb"><button class="bell" data-act="remOpen" aria-label="Powiadomienia"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span id="bellTxt">Powiadomienia</span></button><button id="meBtn" class="mebtn" data-act="whoEdit" hidden></button></div><span id="sync" class="sync">Łączenie…</span></div></header>
 
 <style>
 .cardwrap .cc{background:var(--card);border:2px solid var(--hv);border-radius:18px;padding:20px;box-shadow:0 8px 24px #0002}
@@ -378,7 +378,7 @@ function render(){
     <div class="nums"><div><small>Koszty</small><strong>${fmtR(s)}</strong></div><div><small>Wpłaty</small><strong>${fmtR(r)}</strong></div><div><small>Zysk</small><strong class="${pr<0?'neg':'pos'}">${fmtR(pr)}</strong></div></div>
     ${p.price&&p.price+extras(p.id)-r>0?`<p class="sub" style="color:var(--neg)">Klient jeszcze winien ${fmt(p.price+extras(p.id)-r)}</p>`:''}<span class="go">Zobacz szczegóły →</span></button>`}).join('');
   const mb=$('#meBtn');if(myId&&members[myId]){mb.hidden=false;mb.textContent='Konto: '+members[myId].name}
-  {const m=members[myId]||{};$('#bellTxt').textContent=m.reminderOn===false?'Przypomnienie wył.':'Przypomnienie '+(m.reminderHour??19)+':00'}
+  {const m=members[myId]||{};$('#bellTxt').textContent=(m.pushSubs||[]).length?'Powiadomienia':'Włącz powiadomienia'}
   if(view)renderDetail();
 }
 
