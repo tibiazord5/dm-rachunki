@@ -120,6 +120,13 @@ label.need select{border-color:var(--neg);border-width:2px}
 .brow.paid .et b,.brow.paid .ea{text-decoration:line-through;color:var(--mute)}
 .brow .sw.small{margin:0;font-size:14px;white-space:nowrap}
 .brow.late{border-color:var(--neg)}
+.calc{background:var(--card);border:2px solid var(--hv);border-radius:16px;padding:16px;margin-top:4px}
+.calc .small{margin:0}.calc .meta{margin:4px 0 10px}
+.crow{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:16px}
+.crow span{color:var(--ink)}.crow small{display:block;color:var(--mute);font-size:12.5px}.crow b{white-space:nowrap}
+.crow.head{border-bottom:2px solid var(--ink);font-weight:800}
+.crow.big{border:0;padding-top:14px;font:800 20px 'Open Sans',sans-serif}.crow.big b{font-size:clamp(18px,5.2vw,24px)}.crow.big span{min-width:0}.crow.big small{font-weight:500}
+.cmon{margin-top:14px}
 </style>
 <section class="band">
   <div class="rowhead"><h2>Projekty DM Construction Builders Limited</h2><button class="ghost" data-act="newProject">+ Nowy projekt</button></div>
@@ -147,6 +154,10 @@ label.need select{border-color:var(--neg);border-width:2px}
   <label>Termin (opcjonalnie)<input id="dbDue" type="date"></label></div>
   <p id="dbErr" class="err"></p><div class="acts"><button class="pri" data-act="dbAdd">+ Dodaj zobowiązanie</button></div>
   <ul id="dbList" class="elist"></ul></details>
+  <div class="calc" id="calc"><h2 class="small">Kalkulator firmy – ile mamy pieniędzy</h2>
+  <p class="meta">Liczy się sam z projektów, zobowiązań i kosztów stałych.</p>
+  <div id="calcBody"></div>
+  <label class="cmon">Ile miesięcy kosztów stałych odliczyć<select id="calcMon"><option value="0">nie odliczaj</option><option value="1" selected>1 miesiąc</option><option value="2">2 miesiące</option><option value="3">3 miesiące</option><option value="6">6 miesięcy</option><option value="12">12 miesięcy</option></select></label></div>
 </section>
 <footer class="foot"><img src="logo.png" alt="DM Construction Builders Ltd"><p><b>DM Construction Builders Ltd</b><br>Purdeys Industrial Estate, Purdeys Way, Rochford, Essex</p></footer>
 <div id="toast" class="toast" hidden></div>
@@ -404,7 +415,7 @@ function render(){
     ${p.price&&p.price+extras(p.id)-r>0?`<p class="sub" style="color:var(--neg)">Klient jeszcze winien ${fmt(p.price+extras(p.id)-r)}</p>`:''}<span class="go">Zobacz szczegóły →</span></button>`}).join('');
   const mb=$('#meBtn');if(myId&&members[myId]){mb.hidden=false;mb.textContent='Konto: '+members[myId].name}
   {const m=members[myId]||{};$('#bellTxt').textContent=(m.pushSubs||[]).length?'Powiadomienia':'Włącz powiadomienia'}
-  renderBiz();
+  renderBiz();renderCalc();
   if(view)renderDetail();
 }
 
@@ -422,6 +433,26 @@ function renderBiz(){
   $('#dbSum').textContent=debts.length?`· do zapłaty ${fmt(left)}`:'';
   const row=d=>{const late=!d.paid&&d.due&&d.due<td;return `<li class="brow${d.paid?' paid':''}${late?' late':''}"><span class="et"><b>${esc(d.name)}</b><small>${d.due?(late?'<span class="neg">po terminie · </span>':'')+'termin '+esc(new Date(d.due+'T12:00').toLocaleDateString('pl-PL')):'bez terminu'}${d.paid&&d.paidAt?' · spłacono '+esc(new Date(d.paidAt).toLocaleDateString('pl-PL')):''}</small></span><span class="ea">${fmt(d.amount)}</span><label class="sw small"><input type="checkbox" data-act="dbPaid" data-id="${esc(d.id)}"${d.paid?' checked':''}>Spłacono</label><button class="del" data-act="dbDel" data-id="${esc(d.id)}" aria-label="Usuń zobowiązanie">✕</button></li>`};
   $('#dbList').innerHTML=debts.length?open.map(row).join('')+(open.length?`<li class="brow"><span class="et"><b>Zostało do zapłaty</b></span><span class="ea neg">${fmt(left)}</span></li>`:'<li class="empty">Wszystko spłacone.</li>')+paid.map(row).join(''):'<li class="empty">Brak zobowiązań. Dodaj pierwsze powyżej.</li>';
+}
+function renderCalc(){
+  const el=$('#calcBody');if(!el)return;
+  const ms=$('#calcMon'),mon=+(ms?.value||1);
+  const rc=sum('payment'),sp=sum('expense'),paidD=debts.filter(d=>d.paid).reduce((a,d)=>a+d.amount,0);
+  const now=rc-sp-paidD;
+  const owed=projects.reduce((a,p)=>{if(!p.price)return a;const v=p.price+extras(p.id)-sum('payment',p.id);return a+(v>0?v:0)},0);
+  const openD=debts.filter(d=>!d.paid).reduce((a,d)=>a+d.amount,0);
+  const fixM=fixedC.reduce((a,x)=>a+perMonth(x),0),fix=fixM*mon;
+  const after=now+owed-openD-fix;
+  const r=(l,v,sm,cls='')=>`<div class="crow ${cls}"><span>${l}${sm?`<small>${sm}</small>`:''}</span><b class="${v<0?'neg':v>0&&cls!=='head'?'pos':''}">${v>0&&cls!=='head'?'+':''}${fmt(v)}</b></div>`;
+  el.innerHTML=r('Wpłaty od klientów',rc,'wszystkie projekty, także zakończone')
+   +r('Wydatki na projektach',-sp,'materiały, robocizna, paliwo itd.')
+   +(paidD?r('Spłacone zobowiązania',-paidD,'pozycje zaznaczone „Spłacono”'):'')
+   +r('Mamy teraz',now,'wpłaty − wydatki − spłacone','big')
+   +`<div class="crow"><span style="font-weight:700">Co jeszcze przyjdzie i wyjdzie</span></div>`
+   +r('Klienci jeszcze winni',owed,'ustalona cena + zmiany − wpłaty')
+   +r('Zobowiązania do zapłaty',-openD,'niespłacone pozycje')
+   +(mon?r(`Koszty stałe × ${mon} ${pl(mon,'miesiąc','miesiące','miesięcy')}`,-fix,`${fmt(fixM)} miesięcznie`):'')
+   +r('Zostanie po wszystkim',after,'gdy klienci zapłacą, a my spłacimy swoje','big');
 }
 async function bizAdd(kind){
   const pre=kind==='fixed'?'fx':'db',err=t=>$('#'+pre+'Err').textContent=t;err('');
@@ -938,6 +969,8 @@ $('#chatMic').addEventListener('click',()=>{
   micMode='chat';heard='';partial='';$('#chatLive').textContent='Słucham…';if(tts)try{tts.stop()}catch(e){}
   dict.start().catch(e=>{$('#chatLive').textContent=e?.code==='not_granted'?'Brak zgody na mikrofon.':'Nie udało się włączyć mikrofonu.'});
 });
+try{const v=localStorage.getItem('calcMon');if(v!==null&&$('#calcMon'))$('#calcMon').value=v}catch(e){}
+$('#calcMon')?.addEventListener('change',ev=>{try{localStorage.setItem('calcMon',ev.target.value)}catch(e){}renderCalc()});
 $('#chatForm').addEventListener('submit',ev=>{ev.preventDefault();const v=$('#chatIn').value;$('#chatIn').value='';chatSend(v)});
 function openWho(){$('#whoS').hidden=false;$('#whoIn').value=members[myId]?.name||meName||'';$('#whoErr').textContent='';$('#whoIn').focus()}
 function checkWho(){if(loadedM&&myId&&db&&!members[myId]&&$('#whoS').hidden)openWho()}
@@ -1035,8 +1068,8 @@ else{
     db.collection('changes').onSnapshot(s=>{changes=s.docs.map(x=>({...x.data(),id:x.id}));render()},e=>{});
     db.collection('notes').onSnapshot(s=>{notes=s.docs.map(x=>({...x.data(),id:x.id}));render()},e=>{});
     db.collection('chats').onSnapshot(s=>{chats=s.docs.map(x=>({...x.data(),id:x.id}));render()},e=>{});
-    db.collection('fixed').onSnapshot(s=>{fixedC=s.docs.map(x=>({...x.data(),id:x.id}));renderBiz()},e=>{});
-    db.collection('debts').onSnapshot(s=>{debts=s.docs.map(x=>({...x.data(),id:x.id}));renderBiz()},e=>{});
+    db.collection('fixed').onSnapshot(s=>{fixedC=s.docs.map(x=>({...x.data(),id:x.id}));renderBiz();renderCalc()},e=>{});
+    db.collection('debts').onSnapshot(s=>{debts=s.docs.map(x=>({...x.data(),id:x.id}));renderBiz();renderCalc()},e=>{});
     db.collection('history').onSnapshot(s=>{history=s.docs.map(x=>({...x.data(),id:x.id}));render()},e=>{});
     db.collection('members').onSnapshot(s=>{members={};s.docs.forEach(x=>{members[x.id]=x.data()});if(!s.metadata?.fromCache)loadedM=true;checkWho();render()},e=>{});
   });
