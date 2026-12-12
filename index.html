@@ -112,6 +112,14 @@ label.need select{border-color:var(--neg);border-width:2px}
 .empty{color:var(--mute);padding:20px;border:2px dashed var(--line);border-radius:16px;text-align:center}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#fff;color:#000;border:2px solid var(--hv);border-radius:14px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;z-index:40;box-shadow:0 8px 24px #0006;max-width:calc(100% - 24px)}
 .toast button{background:var(--hv);color:#fff;border:0}
+.bizsum{font-weight:600;color:var(--mute);font-size:14px;margin-left:6px}
+.bizform{margin-top:6px}
+.brow{display:flex;align-items:center;gap:10px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px}
+.brow .et{flex:1;min-width:0}.brow .et b{overflow-wrap:break-word}.brow .et small{display:block;color:var(--mute);font-size:13px}
+.brow .ea{font-weight:800;white-space:nowrap}
+.brow.paid .et b,.brow.paid .ea{text-decoration:line-through;color:var(--mute)}
+.brow .sw.small{margin:0;font-size:14px;white-space:nowrap}
+.brow.late{border-color:var(--neg)}
 </style>
 <section class="band">
   <div class="rowhead"><h2>Projekty DM Construction Builders Limited</h2><button class="ghost" data-act="newProject">+ Nowy projekt</button></div>
@@ -123,6 +131,22 @@ label.need select{border-color:var(--neg);border-width:2px}
   <details class="fold"><summary>Podsumowanie wszystkich projektów</summary>
   <div id="totals" class="totals"></div>
   <div class="periods" id="periods"></div></details>
+</section>
+<section class="band" style="padding-top:0">
+  <details class="fold" id="fxWrap" style="margin-bottom:12px"><summary><span>Koszty stałe firmy <small id="fxSum" class="bizsum"></small></span></summary>
+  <p class="meta">Wpisz stałe opłaty firmy (ubezpieczenie, leasing, wynajem, telefon itd.). Suma jest przeliczona na miesiąc.</p>
+  <div class="grid bizform"><label class="wide">Nazwa<input id="fxName" placeholder="np. ubezpieczenie OC"></label>
+  <label>Kwota (£)<input id="fxAmt" inputmode="decimal" placeholder="0.00"></label>
+  <label>Jak często<select id="fxFreq"><option value="m">co miesiąc</option><option value="w">co tydzień</option><option value="y">co rok</option></select></label></div>
+  <p id="fxErr" class="err"></p><div class="acts"><button class="pri" data-act="fxAdd">+ Dodaj koszt stały</button></div>
+  <ul id="fxList" class="elist"></ul></details>
+  <details class="fold" id="dbWrap" style="margin-bottom:12px"><summary><span>Zobowiązania firmy <small id="dbSum" class="bizsum"></small></span></summary>
+  <p class="meta">Wpisz, co firma ma jeszcze do zapłaty. Gdy spłacisz, zaznacz „Spłacono”, a pozycja zostanie przekreślona.</p>
+  <div class="grid bizform"><label class="wide">Co i komu<input id="dbName" placeholder="np. rata za busa, HMRC VAT"></label>
+  <label>Kwota (£)<input id="dbAmt" inputmode="decimal" placeholder="0.00"></label>
+  <label>Termin (opcjonalnie)<input id="dbDue" type="date"></label></div>
+  <p id="dbErr" class="err"></p><div class="acts"><button class="pri" data-act="dbAdd">+ Dodaj zobowiązanie</button></div>
+  <ul id="dbList" class="elist"></ul></details>
 </section>
 <footer class="foot"><img src="logo.png" alt="DM Construction Builders Ltd"><p><b>DM Construction Builders Ltd</b><br>Purdeys Industrial Estate, Purdeys Way, Rochford, Essex</p></footer>
 <div id="toast" class="toast" hidden></div>
@@ -380,9 +404,33 @@ function render(){
     ${p.price&&p.price+extras(p.id)-r>0?`<p class="sub" style="color:var(--neg)">Klient jeszcze winien ${fmt(p.price+extras(p.id)-r)}</p>`:''}<span class="go">Zobacz szczegóły →</span></button>`}).join('');
   const mb=$('#meBtn');if(myId&&members[myId]){mb.hidden=false;mb.textContent='Konto: '+members[myId].name}
   {const m=members[myId]||{};$('#bellTxt').textContent=(m.pushSubs||[]).length?'Powiadomienia':'Włącz powiadomienia'}
+  renderBiz();
   if(view)renderDetail();
 }
 
+let fixedC=[],debts=[];
+const FREQ={m:'co miesiąc',w:'co tydzień',y:'co rok'};
+const perMonth=x=>x.freq==='w'?Math.round(x.amount*52/12):x.freq==='y'?Math.round(x.amount/12):x.amount;
+function renderBiz(){
+  const fl=$('#fxList');if(!fl)return;
+  const fx=[...fixedC].sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)),mt=fx.reduce((a,x)=>a+perMonth(x),0);
+  $('#fxSum').textContent=fx.length?`· ${fmt(mt)} / miesiąc`:'';
+  fl.innerHTML=fx.length?fx.map(x=>`<li class="brow"><span class="et"><b>${esc(x.name)}</b><small>${esc(FREQ[x.freq]||'co miesiąc')}${x.freq&&x.freq!=='m'?' · ok. '+fmt(perMonth(x))+' / miesiąc':''}</small></span><span class="ea">${fmt(x.amount)}</span><button class="del" data-act="fxDel" data-id="${esc(x.id)}" aria-label="Usuń koszt">✕</button></li>`).join('')
+    +`<li class="brow"><span class="et"><b>Razem miesięcznie</b><small>rocznie ok. ${fmt(mt*12)}</small></span><span class="ea">${fmt(mt)}</span></li>`:'<li class="empty">Brak kosztów stałych. Dodaj pierwszy powyżej.</li>';
+  const td=today(),open=debts.filter(d=>!d.paid).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.createdAt||0)-(b.createdAt||0)),
+    paid=debts.filter(d=>d.paid).sort((a,b)=>(b.paidAt||0)-(a.paidAt||0)),left=open.reduce((a,d)=>a+d.amount,0);
+  $('#dbSum').textContent=debts.length?`· do zapłaty ${fmt(left)}`:'';
+  const row=d=>{const late=!d.paid&&d.due&&d.due<td;return `<li class="brow${d.paid?' paid':''}${late?' late':''}"><span class="et"><b>${esc(d.name)}</b><small>${d.due?(late?'<span class="neg">po terminie · </span>':'')+'termin '+esc(new Date(d.due+'T12:00').toLocaleDateString('pl-PL')):'bez terminu'}${d.paid&&d.paidAt?' · spłacono '+esc(new Date(d.paidAt).toLocaleDateString('pl-PL')):''}</small></span><span class="ea">${fmt(d.amount)}</span><label class="sw small"><input type="checkbox" data-act="dbPaid" data-id="${esc(d.id)}"${d.paid?' checked':''}>Spłacono</label><button class="del" data-act="dbDel" data-id="${esc(d.id)}" aria-label="Usuń zobowiązanie">✕</button></li>`};
+  $('#dbList').innerHTML=debts.length?open.map(row).join('')+(open.length?`<li class="brow"><span class="et"><b>Zostało do zapłaty</b></span><span class="ea neg">${fmt(left)}</span></li>`:'<li class="empty">Wszystko spłacone.</li>')+paid.map(row).join(''):'<li class="empty">Brak zobowiązań. Dodaj pierwsze powyżej.</li>';
+}
+async function bizAdd(kind){
+  const pre=kind==='fixed'?'fx':'db',err=t=>$('#'+pre+'Err').textContent=t;err('');
+  const name=$('#'+pre+'Name').value.trim(),amount=cents($('#'+pre+'Amt').value);
+  if(!name)return err('Wpisz nazwę.');if(!(amount>0))return err('Podaj kwotę większą od zera.');if(!db)return err('Brak połączenia z bazą.');
+  const rec=kind==='fixed'?{name,amount,freq:$('#fxFreq').value}:{name,amount,due:$('#dbDue').value||'',paid:false};
+  try{await db.collection(kind).doc(uid()).set({...rec,createdAt:Date.now(),createdBy:myId||''});$('#'+pre+'Name').value='';$('#'+pre+'Amt').value='';if(kind!=='fixed')$('#dbDue').value='';$('#'+pre+'Name').focus()}
+  catch(x){err('Nie udało się zapisać: '+(x.message||x.code))}
+}
 const PERS=[['today','Dzisiaj'],['week','Ten tydzień'],['month','Ten miesiąc'],['all','Wszystko']];
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 function catView(list){
@@ -897,6 +945,10 @@ document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
   if(a==='open'){view=id;catSel=null;pending=null;showCard();$('#reply').hidden=true;$('#live').textContent='';renderDetail();$('#detail').hidden=false;$('#detail').scrollTop=0}
   else if(a==='close'){catSel=null;if(listening&&dict)dict.stop().catch(()=>{});if(tts)try{tts.stop()}catch(e){};view=null;pending=null;showCard();$('#detail').hidden=true}
+  else if(a==='fxAdd')bizAdd('fixed');
+  else if(a==='dbAdd')bizAdd('debts');
+  else if(a==='dbPaid'){const d=debts.find(x=>x.id===id);if(d&&db){const {id:_d,...r}=d,on=b.checked;try{await db.collection('debts').doc(id).set({...r,paid:on,paidAt:on?Date.now():null,paidBy:on?(myId||''):null})}catch(x){b.checked=!on;$('#dbErr').textContent='Nie udało się zapisać: '+(x.message||x.code)}}}
+  else if(a==='fxDel'||a==='dbDel'){if(!b.dataset.arm){b.dataset.arm=1;b.classList.add('arm');b.textContent='Usunąć?';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.classList.remove('arm');b.textContent='✕'}},4000);return}try{await db.collection(a==='fxDel'?'fixed':'debts').doc(id).delete()}catch(x){$('#'+(a==='fxDel'?'fx':'db')+'Err').textContent='Nie udało się usunąć: '+(x.message||x.code)}}
   else if(a==='newProject')openPForm();
   else if(a==='editProject')openPForm(projects.find(p=>p.id===view));
   else if(a==='pfSave')savePForm();
@@ -983,6 +1035,8 @@ else{
     db.collection('changes').onSnapshot(s=>{changes=s.docs.map(x=>({...x.data(),id:x.id}));render()},e=>{});
     db.collection('notes').onSnapshot(s=>{notes=s.docs.map(x=>({...x.data(),id:x.id}));render()},e=>{});
     db.collection('chats').onSnapshot(s=>{chats=s.docs.map(x=>({...x.data(),id:x.id}));render()},e=>{});
+    db.collection('fixed').onSnapshot(s=>{fixedC=s.docs.map(x=>({...x.data(),id:x.id}));renderBiz()},e=>{});
+    db.collection('debts').onSnapshot(s=>{debts=s.docs.map(x=>({...x.data(),id:x.id}));renderBiz()},e=>{});
     db.collection('history').onSnapshot(s=>{history=s.docs.map(x=>({...x.data(),id:x.id}));render()},e=>{});
     db.collection('members').onSnapshot(s=>{members={};s.docs.forEach(x=>{members[x.id]=x.data()});if(!s.metadata?.fromCache)loadedM=true;checkWho();render()},e=>{});
   });
